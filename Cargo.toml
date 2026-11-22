@@ -1,8 +1,13 @@
 [package]
-name = "horizon-mod-no-resource-pack-warnings"
+name = "mod-no_resource_pack_warnings"
 version = "1.0.0"
 edition = "2021"
 license = "MIT"
+publish = false
+description = "No Resource Pack Warnings, a native mod: every pack-compatibility check the pack UI consults reports compatible."
 
-[lib]
-path = "src/lib.rs"
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+
+[dev-dependencies]
+toml = "0.9"

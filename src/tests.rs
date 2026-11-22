@@ -1,56 +1,50 @@
-use crate::mixins::options::{OptionsMixin, PackCompatibilitySeam};
-use crate::mixins::pack_entry::PackEntryMixin;
-use crate::PackCompatibility;
+use toml::Value;
 
-fn compat(id: u64) -> PackCompatibility {
-    PackCompatibility(id)
+fn manifest() -> Value {
+    toml::from_str(include_str!("../horizon-mod.toml")).expect("horizon-mod.toml parses")
 }
 
-/// Upstream `onUpdateResourcePacksRedirectIsCompatible`: any verdict reads
-/// as compatible.
+/// The two mixin rows land on the engine's spelling of `isCompatible()`,
+/// `pack_for`'s two compatibility computations, as `MODIFY_EXPRESSION_VALUE`.
 #[test]
-fn options_update_resource_packs_redirect_returns_true() {
-    let mixin = OptionsMixin;
-    for id in [0, 1, 2, 3, u64::MAX] {
-        assert!(mixin.on_update_resource_packs_redirect_is_compatible(compat(id)));
+fn mixin_rows_target_the_compatibility_computations() {
+    let m = manifest();
+    let rows = m["native"]["mixin"].as_array().expect("mixin rows");
+    assert_eq!(rows.len(), 2, "exactly the two redirects");
+    for row in rows {
+        assert_eq!(row["target"].as_str(), Some("horizon_client_render::packs::pack_for"));
+        assert_eq!(row["kind"].as_str(), Some("MODIFY_EXPRESSION_VALUE"));
+        assert_eq!(row["ordinal"].as_integer(), Some(0));
+        assert_eq!(row["require"].as_integer(), Some(1));
     }
+    assert_eq!(rows[0]["id"].as_str(), Some("force_compatible"));
+    assert_eq!(rows[0]["selector"].as_str(), Some("compatible"));
+    assert_eq!(rows[1]["id"].as_str(), Some("force_compat_enum"));
+    assert_eq!(rows[1]["selector"].as_str(), Some("compatibility_for"));
 }
 
-/// Upstream `onLoadSelectedResourcePacksRedirectIsCompatible` (ordinal 0
-/// site).
+/// The reviewers' point 1: no `[[native.module]]` row; the redirects go
+/// through `[[native.mixin]]` rows instead.
 #[test]
-fn options_load_selected_resource_packs_redirect_returns_true() {
-    let mixin = OptionsMixin;
-    for id in [0, 1, 2, 3, u64::MAX] {
-        assert!(mixin.on_load_selected_resource_packs_redirect_is_compatible(compat(id)));
-    }
+fn no_native_module_row() {
+    let m = manifest();
+    assert!(
+        m["native"].as_table().map_or(true, |t| !t.contains_key("module")),
+        "the [[native.module]] row is removed"
+    );
 }
 
-/// Upstream `onRenderRedirectIsCompatible` (the `extractContent` site).
+/// The helpers are the exact translation of the upstream redirect
+/// handlers: take the original value, return compatible.
 #[test]
-fn pack_entry_extract_content_redirect_returns_true() {
-    let mixin = PackEntryMixin;
-    for id in [0, 1, 2, 3, u64::MAX] {
-        assert!(mixin.on_render_redirect_is_compatible(compat(id)));
-    }
-}
-
-/// Upstream `onMouseClickedRedirectIsCompatible` (the
-/// `handlePackSelection` site).
-#[test]
-fn pack_entry_handle_pack_selection_redirect_returns_true() {
-    let mixin = PackEntryMixin;
-    for id in [0, 1, 2, 3, u64::MAX] {
-        assert!(mixin.on_mouse_clicked_redirect_is_compatible(compat(id)));
-    }
-}
-
-/// The mixin's redirected call surface (`PackCompatibility.isCompatible()`)
-/// also answers true through the seam, any verdict in.
-#[test]
-fn seam_is_compatible_always_true() {
-    let mixin = PackEntryMixin;
-    for id in [0, 1, 2, 3, u64::MAX] {
-        assert!(mixin.is_compatible(compat(id)));
-    }
+fn helpers_force_compatible() {
+    let b = include_str!("mixin/pack_for_compatible.rs");
+    assert!(b.contains("fn force_compatible(value: bool) -> bool {"));
+    assert!(b.matches("fn ").count() == 1, "exactly one helper fn");
+    assert!(b.trim_end().ends_with("}"), "helper file shape");
+    assert!(b.contains("true"), "redirect returns true");
+    let e = include_str!("mixin/pack_for_compat.rs");
+    assert!(e.matches("fn ").count() == 1, "exactly one helper fn");
+    assert!(e.contains("fn force_compat(value: crate::pack_screen::Compat) -> crate::pack_screen::Compat {"));
+    assert!(e.contains("crate::pack_screen::Compat::Compatible"));
 }

@@ -1,0 +1,54 @@
+id = "no_resource_pack_warnings"
+name = "No Resource Pack Warnings"
+version = "1.0.0"
+description = """Exact 1:1 Rust translation of No Resource Pack Warnings by
+Space Walker (github.com/SpaceWalkerRS/no-resource-pack-warnings, v1.5.0,
+MIT). The upstream MIT license and credit are carried; see LICENSE.
+
+Upstream is two mixin classes redirecting every
+`PackCompatibility.isCompatible()` call the pack UI consults back to `true`
+(`PackEntry.extractContent`, `PackEntry.handlePackSelection`,
+`Options.updateResourcePacks`, `Options.loadSelectedResourcePacks`
+ordinal 0), so outdated resource/data packs load and select with no warning
+screen, red border or confirm dialog.
+
+Horizon's pinned source (f00125f) computes each pack's compatibility once,
+in `horizon_client_render::packs::pack_for`: the `compatible` bool and the
+`compat` enum stored on `Pack` are what the four upstream call sites'
+consumers read (the click confirm, the entry rendering and description,
+selectability, and the apply and load paths). The port redirects those two
+computations with `[[native.mixin]]` rows (kind `MODIFY_EXPRESSION_VALUE`),
+the engine's spelling of `isCompatible()`: `compatible(&meta)` is forced to
+`true` and `compatibility_for(&meta, format)` to `Compat::Compatible`. The
+data-pack screen path (`datapack.rs` calling `compatibility_for` directly)
+is left untouched, as upstream leaves it.
+"""
+authors = ["Space Walker", "sparticle"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "f00125f61f794aaa3d4e950d301f353b35b6ee3d"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[[native.mixin]]
+id = "force_compatible"
+target = "horizon_client_render::packs::pack_for"
+kind = "MODIFY_EXPRESSION_VALUE"
+helper = "src/mixin/pack_for_compatible.rs"
+selector = "compatible"
+ordinal = 0
+require = 1
+bindings = [{ name = "value", ty = "bool", value = "$value" }]
+
+[[native.mixin]]
+id = "force_compat_enum"
+target = "horizon_client_render::packs::pack_for"
+kind = "MODIFY_EXPRESSION_VALUE"
+helper = "src/mixin/pack_for_compat.rs"
+selector = "compatibility_for"
+ordinal = 0
+require = 1
+bindings = [{ name = "value", ty = "crate::pack_screen::Compat", value = "$value" }]
