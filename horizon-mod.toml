@@ -33,22 +33,3 @@ game = "26.4.1"
 horizon = "66610a21ef0f07dd79a9c333f58d96a10c3b4186"
 mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
-[[native.mixin]]
-id = "force_compatible"
-target = "horizon_client_render::packs::pack_for"
-kind = "MODIFY_EXPRESSION_VALUE"
-helper = "src/mixin/pack_for_compatible.rs"
-selector = "compatible"
-ordinal = 0
-require = 1
-bindings = [{ name = "value", ty = "bool", value = "$value" }]
-
-[[native.mixin]]
-id = "force_compat_enum"
-target = "horizon_client_render::packs::pack_for"
-kind = "MODIFY_EXPRESSION_VALUE"
-helper = "src/mixin/pack_for_compat.rs"
-selector = "compatibility_for"
-ordinal = 0
-require = 1
-bindings = [{ name = "value", ty = "crate::pack_screen::Compat", value = "$value" }]
